@@ -10,6 +10,7 @@ import calibration
 import config
 import media
 from background import HotkeyPoller, Indicator, ShowFor, indicator_text, virtual_key
+from tray import ActionQueue, TrayIcon
 from gestures import GestureHold, PalmHold, is_fist, is_palm
 from lock import VolumeLock
 from mapping import THUMB_TIP, INDEX_TIP, pinch_ratio, pinch_to_percent, percent_to_decibel, smooth
@@ -54,10 +55,24 @@ def open_volume_control():
     return AudioUtilities.GetSpeakers().EndpointVolume
 
 
-def main():
-    background = config.BACKGROUND or "--background" in sys.argv[1:]
+def open_camera():
+    """The configured camera, or None when it cannot be opened."""
     cap = cv2.VideoCapture(config.CAMERA_INDEX)
-    if not cap.isOpened():
+    if cap.isOpened():
+        return cap
+    cap.release()
+    return None
+
+
+def main():
+    args = sys.argv[1:]
+    tray_mode = config.TRAY or "--tray" in args
+    background = config.BACKGROUND or "--background" in args or tray_mode
+    if "--check" in args:  # packaging smoke test: load the models and exit, touching no camera or speaker
+        HandTracker()
+        return
+    cap = open_camera()
+    if cap is None:
         raise SystemExit(f"Cannot open camera {config.CAMERA_INDEX}; set the CAMERA_INDEX environment variable")
     tracker = HandTracker()
     volume = open_volume_control()
@@ -89,8 +104,33 @@ def main():
         hotkeys = HotkeyPoller({"lock": virtual_key(config.LOCK_KEY), "calibrate": virtual_key(config.CALIBRATE_KEY),
                                 "quit": virtual_key(config.QUIT_KEY)})
         indicator, show_for = Indicator(), ShowFor(config.INDICATOR_SECONDS)
+    if tray_mode:
+        menu_actions = ActionQueue()
+        tray = TrayIcon(menu_actions)
+        tray.start()
+    paused = False
     try:
         while True:
+            if paused:  # camera released: wait for Start or Quit from the tray or the hotkeys
+                waiting = hotkeys.poll() + menu_actions.drain()
+                if "quit" in waiting:
+                    break
+                if "start" in waiting:
+                    cap = open_camera()
+                    if cap is None:
+                        notice, notice_until = f"Cannot open camera {config.CAMERA_INDEX}", time.monotonic() + NOTICE_SECONDS
+                    else:
+                        paused, tray.paused = False, False
+                        smoothed, session = None, None
+                        fist.update(False)
+                        palm.update(False)
+                if notice_until > time.monotonic():
+                    indicator.show(notice)
+                else:
+                    indicator.hide()
+                indicator.pump()
+                time.sleep(0.1)
+                continue
             ok, frame = cap.read()
             if not ok:
                 print("Camera error")
@@ -150,7 +190,7 @@ def main():
             elif now < notice_until:
                 cv2.putText(frame, notice[:60], (40, 130), cv2.FONT_HERSHEY_COMPLEX, 0.7, (255, 255, 0), 2)
             if background:
-                actions = hotkeys.poll()
+                actions = hotkeys.poll() + (menu_actions.drain() if tray_mode else [])
                 if session is not None:
                     text = f"Calibrating {session.remaining(now):.0f}s: open and close the pinch"
                 elif now < notice_until:
@@ -169,14 +209,22 @@ def main():
                                                      ("calibrate", ord(config.CALIBRATE_KEY))) if key == wanted]
             if "quit" in actions:
                 break
+            if "stop" in actions:
+                cap.release()
+                paused, tray.paused, session = True, True, None
+                indicator.hide()
+                continue
             if "lock" in actions:
                 lock.toggle(percent)
                 smoothed = None
             if "calibrate" in actions and session is None:
                 session = calibration.CalibrationSession(time.monotonic(), config.CALIBRATION_SECONDS)
     finally:
-        cap.release()
+        if cap is not None:
+            cap.release()
         cv2.destroyAllWindows()
+        if tray_mode:
+            tray.stop()
         if background:
             indicator.close()
 

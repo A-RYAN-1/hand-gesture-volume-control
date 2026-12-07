@@ -1,5 +1,6 @@
 """All tunable values, read from environment variables (see .env.example)."""
 import os
+import sys
 
 import gesture_map
 
@@ -45,6 +46,9 @@ MUTE_HOLD_FRAMES = _number("MUTE_HOLD_FRAMES", 10, int)
 # Background mode: no preview window; Ctrl+Alt plus the lock, calibrate and quit keys work from any window,
 # and a small indicator shows the volume for INDICATOR_SECONDS after it changes. Also set by --background.
 BACKGROUND = (os.environ.get("BACKGROUND") or "").lower() in ("1", "true", "yes")
+# Tray mode (implies background mode): a notification-area icon whose menu starts, stops, calibrates, locks and
+# quits. Also set by --tray, and always on in the packaged Windows program (see tray.py).
+TRAY = (os.environ.get("TRAY") or "").lower() in ("1", "true", "yes") or bool(getattr(sys, "frozen", False))
 QUIT_KEY = os.environ.get("QUIT_KEY") or "q"
 INDICATOR_SECONDS = _number("INDICATOR_SECONDS", 2.0)
 # Optional JSON file that maps each gesture (pinch, fist, palm) to an action; see gesture_map.py and the README.

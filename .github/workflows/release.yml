@@ -1,0 +1,47 @@
+name: Windows program
+
+# Builds the packaged Windows program. A run on a tag (v*) also attaches the zip to a GitHub release;
+# a manual run only keeps the zip as a workflow artifact.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [handdetect.py, tray.py, config.py, requirements.txt, .github/workflows/release.yml]
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements.txt pyinstaller
+      - name: Build
+        run: >
+          pyinstaller handdetect.py --name hand-gesture-volume-control --noconsole --noconfirm
+          --collect-all mediapipe --collect-submodules pycaw --hidden-import comtypes.stream
+      - name: Smoke test the packaged program
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/hand-gesture-volume-control/hand-gesture-volume-control.exe `
+            -ArgumentList "--check" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "packaged program exited with $($p.ExitCode)" }
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist/hand-gesture-volume-control -DestinationPath hand-gesture-volume-control-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hand-gesture-volume-control-windows
+          path: hand-gesture-volume-control-windows.zip
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" hand-gesture-volume-control-windows.zip --generate-notes --title "${{ github.ref_name }}"

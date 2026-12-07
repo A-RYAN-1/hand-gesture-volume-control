@@ -3,3 +3,5 @@ opencv-python==4.11.0.86
 numpy==1.26.4
 pycaw==20260927
 comtypes==1.4.17
+pystray==0.19.5
+Pillow>=10
