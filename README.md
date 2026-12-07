@@ -27,7 +27,7 @@
   <img src="docs/images/demo.jpg" width="60%" alt="The preview window: tracked hand landmarks, a magenta line between thumb and index finger, and a green volume bar at 75 percent">
 </p>
 
-<p align="center"><sub>Last updated: 2026-11-23 &middot; Runs locally on Windows (checked 2026-10-17); no hosted version, it needs your webcam and speakers</sub></p>
+<p align="center"><sub>Last updated: 2026-12-07 &middot; Runs locally on Windows (checked 2026-10-17); no hosted version, it needs your webcam and speakers</sub></p>
 
 ---
 
@@ -285,6 +285,7 @@ is nothing to host. The realistic "release" is this repository run locally.
 **Known limitations**
 
 - Windows only.
+- The packaged program is built and smoke tested in GitHub Actions (it loads the MediaPipe models and exits, run 47827310859 on 2026-12-07); it has not been run with a webcam, and it is not signed, so Windows SmartScreen may warn on first start. No release is published until a `v*` tag is pushed.
 - Background mode started from the Startup folder has no console, so a start-up error (no camera, wrong camera index) shows nothing; run `python handdetect.py --background` once in a terminal to see it. Its CPU use was not measured.
 - Tested by hand with one hand and one camera; the pinch is relative to hand size, but a hand turned edge-on to the camera reads as a wider pinch, and the 0.15 and 1.0 defaults have not been tuned on a live webcam.
 - The gesture map was checked by unit tests (120 pass on 2026-11-23) and not with a live webcam; a map that gives a gesture a different action keeps that gesture's fitted thresholds and hold, so a swapped map is as accurate as the gesture, not the action.
@@ -300,7 +301,7 @@ is nothing to host. The realistic "release" is this repository run locally.
 - [ ] Measure false mutes per minute on a recorded webcam session.
 - [x] A second gesture for play and pause: open palm held still (2026-11-16).
 - [x] A gesture map file that chooses the action of each gesture (2026-11-23).
-- [ ] System tray app and a packaged Windows executable.
+- [x] System tray app and a packaged Windows program built in CI (2026-12-07; the build and its smoke test passed on the pull request, the live run is not checked).
 - [ ] Camera selection and diagnostics for a dark room or the wrong camera.
 
 ## Credits
