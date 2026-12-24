@@ -11,6 +11,7 @@ MENU = (
     ("Stop", "stop"),
     ("Calibrate", "calibrate"),
     ("Lock volume", "lock"),
+    ("Next camera", "camera"),
     ("Quit", "quit"),
 )
 TITLE = "Hand gesture volume control"
@@ -56,7 +57,7 @@ def icon_image(size=64):
 
 
 class TrayIcon:
-    """The icon in the notification area. `paused` is set by the camera loop and read when the menu opens."""
+    """The icon in the notification area. The camera loop calls set_paused; the menu greys out what cannot be used."""
 
     def __init__(self, actions):
         import pystray
@@ -72,6 +73,11 @@ class TrayIcon:
 
     def _enabled(self, action):
         return lambda item: enabled(action, self.paused)
+
+    def set_paused(self, paused):
+        """The menu is built when it is updated, not when it opens, so it must be told."""
+        self.paused = paused
+        self.icon.update_menu()
 
     def start(self):
         self.icon.run_detached()

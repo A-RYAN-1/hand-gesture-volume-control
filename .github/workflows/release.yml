@@ -5,7 +5,7 @@ name: Windows program
 on:
   workflow_dispatch:
   pull_request:
-    paths: [handdetect.py, tray.py, config.py, requirements.txt, .github/workflows/release.yml]
+    paths: [handdetect.py, tray.py, camera.py, config.py, requirements.txt, .github/workflows/release.yml]
   push:
     tags: ["v*"]
 

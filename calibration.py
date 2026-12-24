@@ -4,11 +4,11 @@ During a short window the user opens and closes the pinch a few times. The 5th a
 pinch ratios seen become that user's 0% and 100%, so a small hand or a stiff thumb can still reach both
 ends. Percentiles rather than the extremes, so one bad landmark frame does not stretch the range.
 """
-import json
-import os
 from datetime import date
 
 import numpy as np
+
+import profile_file
 
 LOW_PERCENTILE, HIGH_PERCENTILE = 5, 95
 MIN_FRAMES = 30
@@ -48,22 +48,17 @@ class CalibrationSession:
 
 
 def save(path, low, high):
-    """Write the profile; the folder is created when missing."""
-    folder = os.path.dirname(path)
-    if folder:
-        os.makedirs(folder, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump({"pinch_min_ratio": low, "pinch_max_ratio": high, "calibrated": date.today().isoformat()}, f, indent=1)
+    """Write the range to the profile, next to the saved camera."""
+    profile_file.update(path, pinch_min_ratio=low, pinch_max_ratio=high, calibrated=date.today().isoformat())
 
 
 def load(path):
     """(low, high) from a saved profile, or None when there is none or it is not usable."""
     try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        data = profile_file.read(path)
+        if "pinch_min_ratio" not in data and "pinch_max_ratio" not in data:
+            return None  # no file yet, or only a camera was saved
         low, high = float(data["pinch_min_ratio"]), float(data["pinch_max_ratio"])
-    except FileNotFoundError:
-        return None
     except (ValueError, KeyError, TypeError):
         print(f"Ignoring {path}: not a calibration profile; press the calibration key to make a new one")
         return None

@@ -22,9 +22,9 @@ from handdetect import HandTracker  # noqa: E402
 
 
 def main(label, seconds, out):
-    cap = cv2.VideoCapture(config.CAMERA_INDEX)
+    cap = cv2.VideoCapture(config.CAMERA_INDEX or 0)
     if not cap.isOpened():
-        raise SystemExit(f"Cannot open camera {config.CAMERA_INDEX}; set the CAMERA_INDEX environment variable")
+        raise SystemExit(f"Cannot open camera {config.CAMERA_INDEX or 0}; set the CAMERA_INDEX environment variable")
     tracker = HandTracker()
     began = time.monotonic()
     ends, frames, kept = began + seconds, 0, 0
