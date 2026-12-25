@@ -7,9 +7,11 @@ import mediapipe as mp
 from pycaw.pycaw import AudioUtilities
 
 import calibration
+import camera
 import config
 import media
 from background import HotkeyPoller, Indicator, ShowFor, indicator_text, virtual_key
+from diagnostics import MESSAGES, CameraCheck, brightness
 from tray import ActionQueue, TrayIcon
 from gestures import GestureHold, PalmHold, is_fist, is_palm
 from lock import VolumeLock
@@ -55,13 +57,66 @@ def open_volume_control():
     return AudioUtilities.GetSpeakers().EndpointVolume
 
 
-def open_camera():
-    """The configured camera, or None when it cannot be opened."""
-    cap = cv2.VideoCapture(config.CAMERA_INDEX)
-    if cap.isOpened():
-        return cap
-    cap.release()
-    return None
+class CameraSource:
+    """The camera in use: CAMERA_INDEX, else the one chosen last time, else the first that gives pictures."""
+
+    def __init__(self):
+        self.current = None
+        self.cap = None
+
+    def open(self):
+        """Open the wanted camera; returns whether one works. The others are tried when it does not."""
+        if self.current is None and config.CAMERA_INDEX is not None:
+            return self._first_working([camera.by_index(config.CAMERA_INDEX)])
+        cameras = camera.available()
+        wanted = camera.find(cameras, self.current or camera.saved(config.CALIBRATION_FILE))
+        candidates = camera.in_order(cameras, wanted)
+        if wanted is None and self.current is not None:  # after Stop and Start: a camera known only by number
+            candidates.insert(0, self.current)
+        return self._first_working(candidates or [camera.by_index(0)])
+
+    def next(self):
+        """Switch to the next camera that works and remember it; returns what to tell the user."""
+        cameras = camera.available()
+        before = camera.find(cameras, self.current) or next((c for c in cameras if c.index == self.current.index), None)
+        others = [c for c in camera.in_order(cameras, before) if c != before]
+        if not others:
+            return f"Only one camera found: {self.current.name}"
+        self.close()
+        if self._first_working(others):
+            camera.save(config.CALIBRATION_FILE, self.current)
+            return f"Camera: {camera.label(self.current, cameras)}"
+        self._first_working([self.current])
+        return f"No other camera works, still on {self.current.name}"
+
+    def _first_working(self, cameras):
+        for candidate in cameras:
+            self.cap = camera.open_camera(candidate)
+            if self.cap is not None:
+                self.current = candidate
+                return True
+        return False
+
+    def read(self):
+        return self.cap.read() if self.cap is not None else (False, None)
+
+    def close(self):
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+
+
+def new_camera_check():
+    return CameraCheck(time.monotonic(), config.DARK_LEVEL, config.DARK_SECONDS, config.NO_HAND_SECONDS)
+
+
+def list_cameras():
+    cameras = camera.available()
+    chosen = camera.find(cameras, camera.saved(config.CALIBRATION_FILE))
+    for c in cameras:
+        print(f"{c.index}: {c.name}{'  (chosen)' if c == chosen else ''}")
+    if not cameras:
+        print("No camera found")
 
 
 def main():
@@ -70,10 +125,17 @@ def main():
     background = config.BACKGROUND or "--background" in args or tray_mode
     if "--check" in args:  # packaging smoke test: load the models and exit, touching no camera or speaker
         HandTracker()
+        camera.available()
         return
-    cap = open_camera()
-    if cap is None:
-        raise SystemExit(f"Cannot open camera {config.CAMERA_INDEX}; set the CAMERA_INDEX environment variable")
+    if "--list-cameras" in args:
+        list_cameras()
+        return
+    source = CameraSource()
+    if not source.open():
+        raise SystemExit("Cannot open a camera: connect one, or close the program that is using it"
+                         if config.CAMERA_INDEX is None else
+                         f"Cannot open camera {config.CAMERA_INDEX}; see --list-cameras, or unset CAMERA_INDEX")
+    check = new_camera_check()
     tracker = HandTracker()
     volume = open_volume_control()
     min_db, max_db, _ = volume.GetVolumeRange()
@@ -82,7 +144,7 @@ def main():
     lock = VolumeLock()
     pinch_range = calibration.load(config.CALIBRATION_FILE) or (config.PINCH_MIN_RATIO, config.PINCH_MAX_RATIO)
     session = None
-    notice, notice_until = "", 0.0
+    notice, notice_until = f"Camera: {source.current.name}", time.monotonic() + NOTICE_SECONDS
     fist = GestureHold(config.MUTE_HOLD_FRAMES)
     drives_volume = config.GESTURE_MAP["pinch"] == "volume"
     mute_gesture = gesture_for("mute")
@@ -102,7 +164,7 @@ def main():
 
     if background:
         hotkeys = HotkeyPoller({"lock": virtual_key(config.LOCK_KEY), "calibrate": virtual_key(config.CALIBRATE_KEY),
-                                "quit": virtual_key(config.QUIT_KEY)})
+                                "camera": virtual_key(config.CAMERA_KEY), "quit": virtual_key(config.QUIT_KEY)})
         indicator, show_for = Indicator(), ShowFor(config.INDICATOR_SECONDS)
     if tray_mode:
         menu_actions = ActionQueue()
@@ -116,11 +178,11 @@ def main():
                 if "quit" in waiting:
                     break
                 if "start" in waiting:
-                    cap = open_camera()
-                    if cap is None:
-                        notice, notice_until = f"Cannot open camera {config.CAMERA_INDEX}", time.monotonic() + NOTICE_SECONDS
+                    if not source.open():
+                        notice, notice_until = "Cannot open a camera", time.monotonic() + NOTICE_SECONDS
                     else:
-                        paused, tray.paused = False, False
+                        paused, check = False, new_camera_check()
+                        tray.set_paused(False)
                         smoothed, session = None, None
                         fist.update(False)
                         palm.update(False)
@@ -131,10 +193,11 @@ def main():
                 indicator.pump()
                 time.sleep(0.1)
                 continue
-            ok, frame = cap.read()
+            ok, frame = source.read()
             if not ok:
                 print("Camera error")
                 break
+            level = brightness(frame)  # before anything is drawn on it
             frame = cv2.flip(frame, 1)
             points = tracker.process(frame)
             if points:
@@ -168,6 +231,10 @@ def main():
                 fist.update(False)
                 palm.update(False)
             now = time.monotonic()
+            known = check.problem
+            problem = check.update(level, bool(points), now)
+            if background and problem != known and check.worth_a_popup and session is None:
+                notice, notice_until = MESSAGES[problem], now + NOTICE_SECONDS
             if session is not None and session.done(now):
                 try:
                     pinch_range = calibration.calibrate(session.ratios)
@@ -189,6 +256,8 @@ def main():
                             cv2.FONT_HERSHEY_COMPLEX, 0.7, (255, 255, 0), 2)
             elif now < notice_until:
                 cv2.putText(frame, notice[:60], (40, 130), cv2.FONT_HERSHEY_COMPLEX, 0.7, (255, 255, 0), 2)
+            elif problem:
+                cv2.putText(frame, MESSAGES[problem], (40, 130), cv2.FONT_HERSHEY_COMPLEX, 0.7, (0, 165, 255), 2)
             if background:
                 actions = hotkeys.poll() + (menu_actions.drain() if tray_mode else [])
                 if session is not None:
@@ -206,22 +275,28 @@ def main():
                 cv2.imshow("Hand", frame)
                 key = cv2.waitKey(1)
                 actions = [name for name, wanted in (("quit", ESC), ("lock", ord(config.LOCK_KEY)),
-                                                     ("calibrate", ord(config.CALIBRATE_KEY))) if key == wanted]
+                                                     ("calibrate", ord(config.CALIBRATE_KEY)),
+                                                     ("camera", ord(config.CAMERA_KEY))) if key == wanted]
             if "quit" in actions:
                 break
             if "stop" in actions:
-                cap.release()
-                paused, tray.paused, session = True, True, None
+                source.close()
+                paused, session = True, None
+                tray.set_paused(True)
                 indicator.hide()
                 continue
             if "lock" in actions:
                 lock.toggle(percent)
                 smoothed = None
+            if "camera" in actions and session is None:
+                notice, notice_until = source.next(), time.monotonic() + NOTICE_SECONDS
+                smoothed, check = None, new_camera_check()
+                fist.update(False)
+                palm.update(False)
             if "calibrate" in actions and session is None:
                 session = calibration.CalibrationSession(time.monotonic(), config.CALIBRATION_SECONDS)
     finally:
-        if cap is not None:
-            cap.release()
+        source.close()
         cv2.destroyAllWindows()
         if tray_mode:
             tray.stop()

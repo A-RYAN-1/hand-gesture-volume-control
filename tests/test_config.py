@@ -105,3 +105,19 @@ def test_invalid_gesture_map_stops_the_start_with_the_line(monkeypatch, tmp_path
     monkeypatch.setenv("GESTURE_MAP_FILE", str(path))
     with pytest.raises(SystemExit, match=r"GESTURE_MAP_FILE: .*line 2"):
         importlib.reload(config)
+
+
+def test_the_camera_number_is_unset_by_default_so_the_saved_one_is_used(monkeypatch):
+    assert config.CAMERA_INDEX is None
+    monkeypatch.setenv("CAMERA_INDEX", "0")
+    importlib.reload(config)
+    assert config.CAMERA_INDEX == 0
+
+
+@pytest.mark.parametrize("name, value", [("CAMERA_KEY", "l"), ("CAMERA_KEY", "q"), ("CAMERA_KEY", "vv"),
+                                         ("DARK_LEVEL", "300"), ("DARK_LEVEL", "-1"), ("DARK_SECONDS", "0"),
+                                         ("NO_HAND_SECONDS", "0")])
+def test_bad_camera_settings_are_rejected(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(SystemExit, match=name):
+        importlib.reload(config)

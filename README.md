@@ -27,7 +27,7 @@
   <img src="docs/images/demo.jpg" width="60%" alt="The preview window: tracked hand landmarks, a magenta line between thumb and index finger, and a green volume bar at 75 percent">
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-07 &middot; Runs locally on Windows (checked 2026-10-17); no hosted version, it needs your webcam and speakers</sub></p>
+<p align="center"><sub>Last updated: 2026-12-25 &middot; Runs locally on Windows (checked 2026-10-17); no hosted version, it needs your webcam and speakers</sub></p>
 
 ---
 
@@ -88,12 +88,19 @@ Not deployed yet, and it cannot be: the program needs your webcam and your Windo
 - **Fist to mute**: a fist held for 10 frames (about a third of a second, `MUTE_HOLD_FRAMES`) toggles mute once; release it before it can toggle again. While a fist is forming the volume holds still, so closing the hand does not first drag the volume to 0. Measured on 3,223 held-out hands: precision 0.934, recall 0.785 (see *Engineering quality*).
 - **Open palm to play or pause**: an open hand (all four fingers straight, thumb out) held still for 30 frames (about a second, `PALM_HOLD_FRAMES`), the knuckle drifting no more than a quarter of the hand size (`PALM_STILL_MOVE`), sends the Windows play/pause media key once; any player that listens for media keys reacts. Release the hand before it can fire again. While a palm is forming the volume holds still, because a fully open pinch looks like a palm. `PALM_PLAY_PAUSE=0` turns it off. Measured on 3,223 held-out hands: precision 0.644, recall 0.751, and a relaxed open hand looks like a palm in a single photo (26.7% of resting hands), which is why the hold is required (see *Engineering quality*).
 - **Gesture map file**: `GESTURE_MAP_FILE` points to a JSON file that chooses what each gesture does; gestures you leave out keep their default (`pinch`: `volume`, `fist`: `mute`, `palm`: `play_pause`). `pinch` can be `volume` or `none`; `fist` and `palm` can be `mute`, `play_pause`, `lock` or `none`, and one action can belong to only one gesture. For example `gesture-map.example.json` swaps the two: `{"fist": "play_pause", "palm": "mute"}`. A map with a mistake stops the start with a plain message naming the file and the line, for example `fist cannot do 'shout'; use mute, play_pause, lock, none`. The hold rules stay with the gesture, so a fist still needs 10 frames and a palm 30 still frames whatever they do.
-- **Background mode** (`--background` or `BACKGROUND=1`): no preview window; a small always-on-top box in the bottom-right corner shows the volume, LOCKED and MUTED for `INDICATOR_SECONDS` after any change and hides itself. `Ctrl+Alt` plus the lock key, the calibrate key or `QUIT_KEY` (default `q`) work from any window; only those three keys and the two modifiers are ever read. `python tools/startup.py install|remove|status` manages a hidden script in the Windows Startup folder. The camera stays on while it runs.
-- **System tray app** (`--tray` or `TRAY=1`, implies background mode): an icon in the notification area whose menu has Start, Stop, Calibrate, Lock volume and Quit, and drives the same actions as the `Ctrl+Alt` hotkeys. Stop releases the camera (the webcam light goes off) and keeps the icon; Start opens it again. The packaged Windows program (a zip on each GitHub release, built by the `Windows program` workflow, no Python needed) starts in tray mode with no console window; unzip it and run `hand-gesture-volume-control.exe`. Not yet checked on a real desktop: the tray menu, Stop and Start with a webcam, and the packaged program's live run.
+- **Background mode** (`--background` or `BACKGROUND=1`): no preview window; a small always-on-top box in the bottom-right corner shows the volume, LOCKED and MUTED for `INDICATOR_SECONDS` after any change and hides itself. `Ctrl+Alt` plus the lock key, the calibrate key, the camera key or `QUIT_KEY` (default `q`) work from any window; only those four keys and the two modifiers are ever read. `python tools/startup.py install|remove|status` manages a hidden script in the Windows Startup folder. The camera stays on while it runs.
+- **System tray app** (`--tray` or `TRAY=1`, implies background mode): an icon in the notification area whose menu has Start, Stop, Calibrate, Lock volume, Next camera and Quit, and drives the same actions as the `Ctrl+Alt` hotkeys. Stop releases the camera (the webcam light goes off) and keeps the icon; Start opens it again. The packaged Windows program (a zip on each GitHub release, built by the `Windows program` workflow, no Python needed) starts in tray mode with no console window; unzip it and run `hand-gesture-volume-control.exe`. Not yet checked on a real desktop: the tray menu, Stop and Start with a webcam, and the packaged program's live run.
+- **Choose your camera**: press `V` (change with `CAMERA_KEY`; `Ctrl+Alt+V` in background mode, *Next camera* in the tray menu) to switch to the next camera that gives a picture. The choice is saved in the same file as your calibration and found again by device, so it survives a changed camera number. `python handdetect.py --list-cameras` prints the cameras without switching any on. When the saved camera is unplugged or gives no picture, the others are tried in turn.
+- **Says why nothing happens**: after 2 seconds of a dark picture without a hand it says the room is too dark, or that the lens is covered when the picture is black; after 10 seconds without a hand it asks whether this is the right camera. A hand in view clears the message, however dark it is. In background and tray mode it appears once in the corner box, and a hand that was seen and then went away is not reported.
 - **Live feedback**: the window shows the tracked hand, the pinch line and a volume bar with a percentage.
 - **Mirrored preview**: the image is flipped so moving your hand right moves it right on screen.
-- **Tunable by environment variables**: camera index, pinch ratios, lock and calibration keys, fist and palm thresholds and holds, hands to track and detection confidence.
+- **Tunable by environment variables**: camera, pinch ratios, keys, warning levels, fist and palm thresholds and holds, hands to track and detection confidence.
 - **Clean exit**: Esc closes the window and releases the camera.
+
+<p align="center">
+  <img src="docs/images/too-dark.png" width="50%" alt="The preview window with a nearly black picture and the orange message: Too dark to see a hand, turn on a light">
+</p>
+<p align="center"><sub>The dark-room message, drawn by the program on a simulated dark camera picture</sub></p>
 
 ## Why it exists
 
@@ -158,7 +165,9 @@ When no hand is in view the volume is left alone; it only changes while a hand i
 5. **Moving average, not a filter library.** One line of arithmetic, one setting. Trade-off: lag grows as the weight falls; at 0.4 a step reaches 90% in 5 frames. A median or Kalman filter would cost more code for a small tool.
 6. **A fist from two measured ratios, not a trained network.** For each of the four fingers, the wrist-to-tip distance over the wrist-to-middle-joint distance (a curled finger drops to about 1 or below), and the thumb tip's distance from the middle knuckle over the hand size (a thumbs-up reaches far). Both thresholds are fitted by grid search on one split of HaGRID's recorded hands, maximising F0.5 so precision counts twice as much as recall (an unwanted mute is worse than a second try), and reported once on a held-out split. Trade-off: two numbers can be read and checked, but they miss fists seen from unusual angles (recall 0.785).
 7. **Percentiles for calibration.** The 5th and 95th percentiles of the recorded pinch, not the minimum and maximum, so one wrong landmark frame does not stretch the range. Trade-off: the extreme 5% at each end clamps to 0% and 100%.
-8. **pycaw current API.** Newer pycaw returns a device object with an `EndpointVolume` property; the old `Activate(...)` call fails with `AttributeError`. The code uses the new one, and `requirements.txt` pins pycaw so it stays that way.
+8. **Camera names from a small package.** OpenCV opens cameras by number only and cannot name them; `cv2-enumerate-cameras` (MIT) reads the names and device ids from Windows without opening a camera. Trade-off: one more dependency, and the number belongs to one Windows backend, so the camera is opened with that same backend.
+9. **One brightness number for "too dark".** The mean of the picture against a fixed level (40 of 255), only while no hand is seen. Trade-off: it says nothing about grain; a noisy picture can hide a hand at a higher brightness, and then only the 10-second message appears.
+10. **pycaw current API.** Newer pycaw returns a device object with an `EndpointVolume` property; the old `Activate(...)` call fails with `AttributeError`. The code uses the new one, and `requirements.txt` pins pycaw so it stays that way.
 
 <details>
 <summary><strong>Project structure</strong></summary>
@@ -176,7 +185,10 @@ tools/build_hagrid_set.py   rebuilds data/ from the HaGRID annotation files
 mapping.py           pinch ratio (pinch over hand size) to percent to decibels (pure functions)
 gestures.py          fist and open-palm features, their tests and the hold guardrails (pure)
 media.py             sends the play/pause media key
-calibration.py       per-user range from percentiles, the saved profile (pure)
+calibration.py       per-user range from percentiles (pure)
+camera.py            the cameras Windows reports, the saved choice, the next one
+diagnostics.py       too dark, lens covered, no hand seen (pure)
+profile_file.py      the small JSON file that keeps the calibration and the camera
 lock.py              the volume lock (pure)
 data/                recorded HaGRID hands, labels and landmarks only (CC BY-SA 4.0, see data/README.md)
 config.py            every setting, read from environment variables
@@ -194,12 +206,14 @@ requirements.txt     runtime dependencies, versions pinned
 
 | Area | What is in place |
 |---|---|
-| Tests | 102 pytest cases in CI on every pull request (2026-11-16): the open-palm test against a tucked thumb, a fist and a bent finger, the still-hold rule (fires once, a moving hand restarts, release re-arms), the media key press, the replay tool, the ratio-to-volume conversion, scale invariance, smoothing, the lock, calibration percentiles and refusals, the saved profile, the fist features against thumbs-up and one-finger look-alikes, the hold and release rule, and config validation; none need a webcam |
+| Tests | 157 pytest cases in CI on every pull request (2026-12-25): the camera choice (changed number, two cameras of one name, unplugged), the dark, covered and no-hand rules on synthetic frames, the open-palm test against a tucked thumb, a fist and a bent finger, the still-hold rule (fires once, a moving hand restarts, release re-arms), the media key press, the replay tool, the ratio-to-volume conversion, scale invariance, smoothing, the lock, calibration percentiles and refusals, the saved profile, the fist features against thumbs-up and one-finger look-alikes, the hold and release rule, and config validation; none need a webcam |
 | Fist classifier | fitted on HaGRID's `ann_subsample` hands (2,482, of which 96 fists) and reported on a held-out sample of `ann_test` (3,223 hands from photos not in the fit set, 144 fists), 2026-11-12 in CI: **precision 0.934, recall 0.785** (113 found, 8 false, 31 missed). Other hands taken for a fist: thumbs-down 2.0%, thumbs-up 1.4%, pointing 0.7%, hands at rest (`no_gesture`, 540) 0.4%, every other gesture 0%. A CI test fails if precision drops below 0.90, recall below 0.75 or the resting rate above 2% |
 | Open-palm classifier | two thresholds fitted by grid search for F0.5 on the fit split (2,482 hands, 294 of them `palm`, `stop` or `stop_inverted`): smallest finger extension at least 1.27 and thumb extension (wrist to thumb tip over wrist to thumb base) at least 1.34; fit precision 0.517, recall 0.786. A first version used the fist's thumb reach and fitted worse (F0.5 0.542 against 0.555), so it was dropped. Held-out `ann_test` sample (3,223 hands, 450 open palms), 2026-11-16 in CI: **precision 0.644, recall 0.751** (338 found, 187 false, 112 missed). Taken for an open palm: `palm` 90.7%, `stop_inverted` 71.3%, `stop` 63.3%, but also `four` 26.0% and resting hands (`no_gesture`) 26.7%. The thresholds were chosen on the fit split only; the held-out split was first run with placeholder thresholds before the fit, and not used to choose anything. |
 | Jitter | `python tools/measure_jitter.py` on a synthetic held pinch with Gaussian landmark noise (3000 frames, seed 7, 2026-10-22): jitter 3.50 volume points with smoothing off, 1.79 at the default (49% lower); a step to 100% reaches 90% after 1 frame off, 5 frames at the default. Synthetic, not measured on a webcam |
 | Background run | on 2026-11-14, on Windows 11 with a real webcam, `--background` ran 8 seconds with no "Hand" window and `Ctrl+Alt+Q` (sent by a script) ended it in 0.4 seconds with exit code 0; the indicator window was checked on its own (bottom-right, always on top, shows and hides); `tools/startup.py` install, status and remove were run once. No sign-in restart was done and no hand was in view, so volume changes in background mode are not checked live |
 | Startup check | on 2026-10-17 the app opened the camera and the speaker endpoint and ran 10 seconds without error on Windows 11 |
+| Dark level | five MediaPipe sample photos darkened step by step with added noise, 4 tries each (2026-12-25): with light noise the hand was found in all of them down to a mean brightness of 40 and first missed at 30; with strong noise two of the five already failed at 80. Photos, not webcam pictures |
+| Camera switching | the whole program run with three simulated cameras, one of them broken, in window and tray mode (2026-12-25): dark message shown, broken camera skipped, choice saved, Stop released the camera and Start reopened the same one. Listing was run on one real laptop camera; switching between two real cameras was not |
 | Configuration | every value from environment variables with a clear error for a bad one; no secrets are involved |
 | Not covered | the hand tracking, the live volume change, calibration, mute and play/pause on a real webcam are not checked yet, and no recorded session exists, so false play/pause triggers per minute are not measured (`tools/record_landmarks.py idle 120 me.jsonl` then `tools/replay_false_triggers.py me.jsonl` gives the number for your desk); the classifier's numbers come from photos, not webcam video |
 
@@ -233,7 +247,9 @@ soon as it sees a hand.
 <summary><strong>Common problems</strong></summary>
 
 - `AttributeError: 'AudioDevice' object has no attribute 'Activate'`: you are running an old copy of the script against a new pycaw; use this repository's `handdetect.py`.
-- `Cannot open camera 0; set the CAMERA_INDEX environment variable`: another program holds the camera, or the camera is not index 0; close the other program or set `CAMERA_INDEX=1`.
+- `Cannot open a camera`: another program holds it or none is connected; close the other program. With `CAMERA_INDEX` set only that number is tried: check it with `python handdetect.py --list-cameras`, or unset it.
+- `No camera found` on a Windows N edition: camera names need the Media Feature Pack (Settings, Optional features). Without it the program tries camera 0; set `CAMERA_INDEX` for another.
+- The wrong camera opens: press `V` until the right one shows.
 - `No matching distribution found for mediapipe==0.10.21`: your Python is newer than 3.12; use the pinned version.
 - You cannot reach 100%, or 0% is hard to hit: press `C` to calibrate to your hand (or set `PINCH_MAX_RATIO` and `PINCH_MIN_RATIO`).
 - The volume mutes when you did not mean it: raise `MUTE_HOLD_FRAMES`, or lower `FIST_MAX_EXTENSION`; record your own hands with `tools/record_landmarks.py` and check them with `tools/evaluate_gestures.py <file>`.
@@ -243,18 +259,22 @@ soon as it sees a hand.
 ## Environment variables
 
 All optional. Copy `.env.example` for the list; the program reads the process environment, so export
-the ones you change (for example `export CAMERA_INDEX=1` in Git Bash before running).
+the ones you change (for example `export DARK_LEVEL=30` in Git Bash before running).
 
 | Variable | What it is | Default |
 |---|---|---|
-| `CAMERA_INDEX` | which camera to open | `0` |
+| `CAMERA_INDEX` | open this camera number and no other at start | unset: the camera chosen last, else the first that works |
+| `CAMERA_KEY` | single letter or digit that switches to the next camera (not one of the other keys) | `v` |
+| `DARK_LEVEL` | mean brightness, 0 to 255, under which a picture without a hand counts as too dark (0 turns both dark messages off) | `40` |
+| `DARK_SECONDS` | how long it must stay dark before the message | `2` |
+| `NO_HAND_SECONDS` | seconds without a hand before the message | `10` |
 | `PINCH_MIN_RATIO` | thumb-to-index distance as a fraction of hand size meaning 0% (a calibration replaces it) | `0.15` |
 | `PINCH_MAX_RATIO` | thumb-to-index distance as a fraction of hand size meaning 100% | `1.0` |
 | `SMOOTHING_ALPHA` | weight of the newest frame in the smoothed pinch, above 0 to 1 (1 is off) | `0.4` |
 | `LOCK_KEY` | single letter or digit that locks and unlocks the volume | `l` |
 | `CALIBRATE_KEY` | single letter or digit that starts a calibration (not the lock key) | `c` |
 | `CALIBRATION_SECONDS` | how long a calibration records | `5` |
-| `CALIBRATION_FILE` | where your calibrated range is saved and read at start | `~/.hand-gesture-volume-control/calibration.json` |
+| `CALIBRATION_FILE` | where your calibrated range and camera are saved and read at start | `~/.hand-gesture-volume-control/calibration.json` |
 | `FIST_MAX_EXTENSION` | largest finger extension still counted as curled (fitted) | `0.77` |
 | `FIST_MAX_THUMB_REACH` | furthest thumb reach still counted as tucked in (fitted) | `0.56` |
 | `MUTE_HOLD_FRAMES` | frames in a row a fist must be held to toggle mute | `10` |
@@ -286,7 +306,7 @@ is nothing to host. The realistic "release" is this repository run locally.
 
 - Windows only.
 - The packaged program is built and smoke tested in GitHub Actions (it loads the MediaPipe models and exits, run 47827310859 on 2026-12-07); it has not been run with a webcam, and it is not signed, so Windows SmartScreen may warn on first start. No release is published until a `v*` tag is pushed.
-- Background mode started from the Startup folder has no console, so a start-up error (no camera, wrong camera index) shows nothing; run `python handdetect.py --background` once in a terminal to see it. Its CPU use was not measured.
+- Background mode started from the Startup folder has no console, so a start-up error (no camera) shows nothing; run `python handdetect.py --background` once in a terminal to see it. Its CPU use was not measured.
 - Tested by hand with one hand and one camera; the pinch is relative to hand size, but a hand turned edge-on to the camera reads as a wider pinch, and the 0.15 and 1.0 defaults have not been tuned on a live webcam.
 - The gesture map was checked by unit tests (120 pass on 2026-11-23) and not with a live webcam; a map that gives a gesture a different action keeps that gesture's fitted thresholds and hold, so a swapped map is as accurate as the gesture, not the action.
 - The first hand MediaPipe reports controls the volume, left or right.
@@ -302,7 +322,7 @@ is nothing to host. The realistic "release" is this repository run locally.
 - [x] A second gesture for play and pause: open palm held still (2026-11-16).
 - [x] A gesture map file that chooses the action of each gesture (2026-11-23).
 - [x] System tray app and a packaged Windows program built in CI (2026-12-07; the build and its smoke test passed on the pull request, the live run is not checked).
-- [ ] Camera selection and diagnostics for a dark room or the wrong camera.
+- [x] Camera choice, and messages for a dark room, a covered lens or the wrong camera (2026-12-25; not checked with two real cameras).
 
 ## Credits
 

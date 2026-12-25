@@ -1,5 +1,6 @@
 mediapipe==0.10.21
 opencv-python==4.11.0.86
+cv2-enumerate-cameras==1.4.0
 numpy==1.26.4
 pycaw==20260927
 comtypes==1.4.17

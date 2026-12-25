@@ -4,8 +4,8 @@ import config
 from tray import MENU, ActionQueue, enabled
 
 
-def test_menu_offers_start_stop_calibrate_lock_and_quit():
-    assert [action for _, action in MENU] == ["start", "stop", "calibrate", "lock", "quit"]
+def test_menu_offers_every_action():
+    assert [action for _, action in MENU] == ["start", "stop", "calibrate", "lock", "camera", "quit"]
 
 
 def test_start_is_only_usable_while_stopped():
@@ -13,8 +13,8 @@ def test_start_is_only_usable_while_stopped():
     assert not enabled("start", paused=False)
 
 
-def test_stop_calibrate_and_lock_are_only_usable_while_running():
-    for action in ("stop", "calibrate", "lock"):
+def test_the_other_entries_are_only_usable_while_running():
+    for action in ("stop", "calibrate", "lock", "camera"):
         assert enabled(action, paused=False)
         assert not enabled(action, paused=True)
 

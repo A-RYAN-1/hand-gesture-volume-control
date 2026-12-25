@@ -15,7 +15,16 @@ def _number(name, default, cast=float):
         raise SystemExit(f"{name} must be a number, got {raw!r}")
 
 
-CAMERA_INDEX = _number("CAMERA_INDEX", 0, int)
+# Which camera to open by number. Unset, the one chosen last time is used, else the first Windows reports.
+CAMERA_INDEX = _number("CAMERA_INDEX", None, int)
+# Key that switches to the next camera and remembers it.
+CAMERA_KEY = os.environ.get("CAMERA_KEY") or "v"
+# Mean brightness (0 to 255) under which a picture without a hand counts as too dark, and for how long.
+# 40: on five sample photos MediaPipe found the hand down to 40 with light noise and began to miss at 30.
+DARK_LEVEL = _number("DARK_LEVEL", 40.0)
+DARK_SECONDS = _number("DARK_SECONDS", 2.0)
+# Seconds without a hand before the program asks whether this is the right camera.
+NO_HAND_SECONDS = _number("NO_HAND_SECONDS", 10.0)
 # Thumb-to-index distance as a fraction of the hand size (wrist to middle-finger knuckle) that maps to
 # 0% and 100% volume. A fraction, not pixels, so the distance from the camera does not matter.
 PINCH_MIN_RATIO = _number("PINCH_MIN_RATIO", 0.15)
@@ -72,6 +81,12 @@ if not (len(QUIT_KEY) == 1 and QUIT_KEY.isalnum() and QUIT_KEY not in (LOCK_KEY,
     raise SystemExit("QUIT_KEY must be one letter or digit other than LOCK_KEY and CALIBRATE_KEY")
 if not (LOCK_KEY.isalnum() and CALIBRATE_KEY.isalnum()):
     raise SystemExit("LOCK_KEY and CALIBRATE_KEY must be a letter or digit so they can be Ctrl+Alt hotkeys")
+if not (len(CAMERA_KEY) == 1 and CAMERA_KEY.isalnum() and CAMERA_KEY not in (LOCK_KEY, CALIBRATE_KEY, QUIT_KEY)):
+    raise SystemExit("CAMERA_KEY must be one letter or digit other than LOCK_KEY, CALIBRATE_KEY and QUIT_KEY")
+if not 0 <= DARK_LEVEL <= 255:
+    raise SystemExit("DARK_LEVEL must be from 0 (never warn) to 255")
+if DARK_SECONDS <= 0 or NO_HAND_SECONDS <= 0:
+    raise SystemExit("DARK_SECONDS and NO_HAND_SECONDS must be above 0")
 if INDICATOR_SECONDS <= 0:
     raise SystemExit("INDICATOR_SECONDS must be above 0")
 if CALIBRATION_SECONDS <= 0:
