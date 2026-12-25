@@ -14,12 +14,14 @@ const bend = (a, b, one, two, side) => { // the joint between a and b for two bo
   return [a[0] + (dx * along - dy * off) / d, a[1] + (dy * along + dx * off) / d];
 };
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const THICK = 0.25; // of a finger
+const discRadius = (gap) => Math.max(0.03, gap / 2 - THICK * 0.42);
 const drawnHand = (ratio, curl) => {
   const p = [];
   const finger = (at, base, joint, tip, fold) => {
     p[at] = base; p[at + 1] = mix(joint, fold[0], curl); p[at + 3] = mix(tip, fold[1], curl); p[at + 2] = mix(p[at + 1], p[at + 3], 0.4);
   };
-  const up = [0, -ratio / 2 - 0.02], down = [0, ratio / 2 + 0.02]; // the skin, not the bone, touches the disc
+  const reach = discRadius(ratio) + THICK / 2, up = [0, -reach], down = [0, reach]; // the skin touches the disc
   p[0] = [1.35, 0.35];
   p[1] = [1.08, 0.5]; p[2] = [0.74, 0.52];
   const thumb = mix(down, [0.42, 0.06], curl);
@@ -47,7 +49,6 @@ const layout = () => {
   CX = W * (phone ? 0.42 : 0.6); CY = H * (phone ? 0.28 : 0.55);
 };
 
-const THICK = 0.25;
 const limb = (points, ids, width, colour, edge) => {
   ctx.lineCap = ctx.lineJoin = "round";
   for (const [w, c] of [[width + 0.05, edge], [width, colour]]) {
@@ -58,7 +59,8 @@ const limb = (points, ids, width, colour, edge) => {
   }
 };
 const disc = (gap, fore, back) => {
-  const r = Math.max(0.085, gap / 2 - THICK * 0.42) * (1 + state.beat * 0.05);
+  const r = discRadius(gap) * (1 + state.beat * 0.05);
+  if (r < 0.05) return; // the fingers are closed on it
   const circle = (radius, colour) => { ctx.beginPath(); ctx.arc(0, 0, radius, 0, 7); ctx.fillStyle = colour; ctx.fill(); };
   circle(r, fore);
   if (r < 0.1) return;
