@@ -45,8 +45,10 @@ const layout = () => {
   W = innerWidth; H = innerHeight;
   canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const phone = W <= 720;
-  S = phone ? Math.min(H * 0.38, W * 0.8) : Math.min(H * 0.66, W * 0.42);
-  CX = W * (phone ? 0.42 : 0.6); CY = H * (phone ? 0.28 : 0.55);
+  // On a phone the hand gets the room above the text.
+  const room = phone && (document.body.classList.contains("playing") ? $("level") : document.querySelector(".intro")).getBoundingClientRect().top;
+  S = phone ? Math.min(room * 0.64, W * 0.8) : Math.min(H * 0.66, W * 0.42);
+  CX = W * (phone ? 0.42 : H < 480 ? 0.74 : 0.6); CY = phone ? room / 2 : H * 0.55;
 };
 
 const limb = (points, ids, width, colour, edge) => {
@@ -168,11 +170,12 @@ canvas.addEventListener("pointermove", (e) => { if (state.mode === "touch" && (d
 for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, () => { dragging = false; });
 range.addEventListener("input", () => setPercent(Number(range.value)));
 $("mute").onclick = toggleMute; $("pause").onclick = togglePause;
-$("hands").onclick = () => { $("status").textContent = "Move away from the disc to turn it up, towards it to turn it down."; begin("touch"); };
+const byHand = () => { $("status").textContent = "Move away from the disc to turn it up, towards it to turn it down."; begin("touch"); };
+$("hands").onclick = byHand;
 
 /* The camera. */
-const VISION = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
-const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+// Served from this site (tools/fetch_web_tracker.py), and the page's own policy allows no other host.
+const TRACKER = new URL("tracker/", document.baseURI).href;
 const video = document.createElement("video"); video.playsInline = true; video.muted = true;
 let tracker, lastTime = -1, smoothed = null;
 const fist = new G.Hold(G.LIMITS.fistFrames), palm = new G.Hold(G.LIMITS.palmFrames, G.LIMITS.palmMove);
@@ -194,6 +197,8 @@ const readCamera = () => {
   smoothed = G.smooth(smoothed, ratio);
   setPercent(G.pinchToPercent(smoothed));
 };
+const stopCamera = () => { video.srcObject?.getTracks().forEach((track) => track.stop()); video.srcObject = null; };
+$("stop").onclick = () => { stopCamera(); state.points = null; smoothed = null; fist.update(false); palm.update(false); $("stop").hidden = true; byHand(); };
 $("camera").onclick = async () => {
   const button = $("camera"), label = button.textContent;
   startMusic(); // inside the click, or the browser keeps it silent
@@ -201,15 +206,18 @@ $("camera").onclick = async () => {
   try {
     video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
     await video.play();
-    const { FilesetResolver, HandLandmarker } = await import(`${VISION}/vision_bundle.mjs`);
-    const files = await FilesetResolver.forVisionTasks(`${VISION}/wasm`);
-    tracker = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate: "GPU" }, runningMode: "VIDEO", numHands: 1 });
+    const { FilesetResolver, HandLandmarker } = await import(`${TRACKER}vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${TRACKER}wasm`);
+    tracker = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${TRACKER}hand_landmarker.task`, delegate: "GPU" }, runningMode: "VIDEO", numHands: 1 });
+    video.srcObject.getVideoTracks()[0].onended = () => $("stop").click(); // unplugged, or taken back in the browser
+    $("stop").hidden = false;
     begin("camera");
   } catch (error) {
-    video.srcObject?.getTracks().forEach((track) => track.stop());
+    stopCamera();
     $("promise").textContent = error.name === "NotAllowedError" ? "The camera is blocked. Allow it in the address bar, or use the mouse or touch."
       : error.name === "NotFoundError" ? "No camera found. Use the mouse or touch." : "The hand tracking could not start. Use the mouse or touch.";
   } finally { button.disabled = false; button.textContent = label; }
 };
 
 layout(); draw();
+document.fonts.ready.then(() => { layout(); wake(); });

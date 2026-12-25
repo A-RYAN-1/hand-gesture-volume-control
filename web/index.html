@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>Hold the volume</title>
+<meta property="og:title" content="Hold the volume between your fingers">
+<meta property="og:description" content="Pinch the air to turn the music up and down.">
 <meta name="description" content="Pinch the air to turn the music up and down. Runs in your browser; your video never leaves it.">
 <style>
 @font-face { font-family: Anybody; src: url(anybody.woff2) format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; }
@@ -22,7 +26,7 @@ h1 { margin: 0; max-width: 8.4em; font-size: clamp(38px, 6.1vw, 92px); font-weig
 button, .get { font: inherit; color: inherit; min-height: 48px; border: 0; background: none; cursor: pointer; }
 .go { padding: 0 26px; border-radius: 999px; background: var(--ink); color: var(--stage); font-weight: 700; font-size: 18px; }
 .plain, .get { padding: 0; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
-.get { display: inline-flex; align-items: center; }
+.get { display: inline-flex; align-items: center; margin-right: 22px; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 6px; }
 .go:focus-visible { outline-color: var(--ink); border-radius: 999px; }
 .level { margin: 0; font-size: clamp(120px, 23vw, 340px); font-weight: 900; line-height: .74; letter-spacing: -.05em; font-stretch: calc(var(--w) * 1%); font-variant-numeric: tabular-nums; }
@@ -39,6 +43,7 @@ input[type=range]:focus-visible ~ .level { outline: 3px solid currentColor; outl
   .playing main { justify-content: flex-end; gap: 22px; }
   body:not(.playing) main { justify-content: flex-end; }
 }
+@media (max-width: 720px) and (max-height: 640px) { h1 { font-size: 30px; } .level { font-size: 84px; } .start { margin: 14px 0 8px; } .say { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { body { transition: none; } }
 </style>
 </head>
@@ -51,7 +56,7 @@ input[type=range]:focus-visible ~ .level { outline: 3px solid currentColor; outl
       <button class="go" id="camera">Turn on the camera</button>
       <button class="plain" id="hands">Use the mouse or touch</button>
     </div>
-    <p class="say" id="promise">Your video stays on this device. Nothing is recorded or sent.</p>
+    <p class="say" id="promise">Your video stays on this device. Nothing is recorded or sent. The first start downloads the hand tracker, about 17 MB.</p>
   </div>
   <div class="live">
     <input type="range" id="range" min="0" max="100" value="50" aria-label="Volume">
@@ -65,6 +70,7 @@ input[type=range]:focus-visible ~ .level { outline: 3px solid currentColor; outl
         <button id="pause" aria-pressed="false">Open palm: pause</button>
       </div>
       <a class="get" href="https://github.com/A-RYAN-1/hand-gesture-volume-control">Get it for all of Windows</a>
+      <button class="plain" id="stop" hidden>Turn off the camera</button>
     </div>
   </div>
 </main>
