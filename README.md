@@ -330,7 +330,7 @@ The Windows program controls the speakers of the machine it runs on, so it is no
 
 - The program is for Windows only.
 - The web page was tested in Chrome with hand photos as the camera picture. A live webcam, Safari, Firefox and a
-  real phone are not tested yet. The first start downloads about 17 MB.
+  real phone are not tested yet. The first start downloads about 9 MB.
 - The packaged program is built and smoke tested in GitHub Actions (it loads the MediaPipe models and exits, run 47827310859 on 2026-12-07); it has not been run with a webcam, and it is not signed, so Windows SmartScreen may warn on first start. No release is published until a `v*` tag is pushed.
 - Background mode started from the Startup folder has no console, so a start-up error (no camera) shows nothing; run `python handdetect.py --background` once in a terminal to see it. Its CPU use was not measured.
 - Tested by hand with one hand and one camera; the pinch is relative to hand size, but a hand turned edge-on to the camera reads as a wider pinch, and the 0.15 and 1.0 defaults have not been tuned on a live webcam.
