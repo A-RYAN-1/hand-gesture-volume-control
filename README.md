@@ -7,6 +7,8 @@
 </p>
 
 <p align="center">
+  <a href="https://a-ryan-1.github.io/hand-gesture-volume-control/">Open the web page</a>
+  &middot;
   <a href="#try-it-live">Try it</a>
   &middot;
   <a href="#how-it-works">How it works</a>
@@ -27,7 +29,7 @@
   <img src="docs/images/demo.jpg" width="60%" alt="The preview window: tracked hand landmarks, a magenta line between thumb and index finger, and a green volume bar at 75 percent">
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-25 &middot; Runs locally on Windows (checked 2026-10-17); no hosted version, it needs your webcam and speakers</sub></p>
+<p align="center"><sub>Last updated: 2026-12-25 &middot; The Windows program runs locally; the gestures also run as a <a href="https://a-ryan-1.github.io/hand-gesture-volume-control/">web page</a></sub></p>
 
 ---
 
@@ -55,8 +57,18 @@ It is a small desktop tool, not a service: everything runs on your own machine a
 
 ## Try it live
 
-Not deployed yet, and it cannot be: the program needs your webcam and your Windows speakers. Follow
-[Run it locally](#run-it-locally) (about five minutes), then:
+**In the browser, nothing to install:** <https://a-ryan-1.github.io/hand-gesture-volume-control/>. Pinch to change the volume of the music on the
+page, make a fist to mute, hold an open palm to pause. No camera? The mouse, touch and arrow keys work too.
+A web page can change only its own sound, so for the whole computer use the Windows program.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/web-page.png" alt="The web page: a large drawn hand holding a record between thumb and finger, the title Hold the volume between your fingers, and a Turn on the camera button"><p align="center"><sub>The web page before the camera is on</sub></p></td>
+    <td width="50%"><img src="docs/images/web-page-fist.png" alt="The web page turned dark with a drawn fist and a volume of 0"><p align="center"><sub>A fist mutes: the hand is drawn from the camera picture (here a photo)</sub></p></td>
+  </tr>
+</table>
+
+**The Windows program:** follow [Run it locally](#run-it-locally) (about five minutes), then:
 
 1. Run `python handdetect.py`; a window titled "Hand" opens with your camera feed.
 2. Hold one hand in view. Dots and lines appear on it, with a magenta line between thumb tip and index tip.
@@ -92,6 +104,10 @@ Not deployed yet, and it cannot be: the program needs your webcam and your Windo
 - **System tray app** (`--tray` or `TRAY=1`, implies background mode): an icon in the notification area whose menu has Start, Stop, Calibrate, Lock volume, Next camera and Quit, and drives the same actions as the `Ctrl+Alt` hotkeys. Stop releases the camera (the webcam light goes off) and keeps the icon; Start opens it again. The packaged Windows program (a zip on each GitHub release, built by the `Windows program` workflow, no Python needed) starts in tray mode with no console window; unzip it and run `hand-gesture-volume-control.exe`. Not yet checked on a real desktop: the tray menu, Stop and Start with a webcam, and the packaged program's live run.
 - **Choose your camera**: press `V` (change with `CAMERA_KEY`; `Ctrl+Alt+V` in background mode, *Next camera* in the tray menu) to switch to the next camera that gives a picture. The choice is saved in the same file as your calibration and found again by device, so it survives a changed camera number. `python handdetect.py --list-cameras` prints the cameras without switching any on. When the saved camera is unplugged or gives no picture, the others are tried in turn.
 - **Says why nothing happens**: after 2 seconds of a dark picture without a hand it says the room is too dark, or that the lens is covered when the picture is black; after 10 seconds without a hand it asks whether this is the right camera. A hand in view clears the message, however dark it is. In background and tray mode it appears once in the corner box, and a hand that was seen and then went away is not reported.
+- **Web page**: the same pinch, fist and palm rules in JavaScript, held to the Python ones by a test on all 3,223
+  held-out hands. The hand tracker is served by the page and its policy allows no other host, so the video cannot
+  leave the browser. The music is made in the page. In Chrome on one laptop it handled every frame of a
+  30 frames a second camera (2026-12-25).
 - **Live feedback**: the window shows the tracked hand, the pinch line and a volume bar with a percentage.
 - **Mirrored preview**: the image is flipped so moving your hand right moves it right on screen.
 - **Tunable by environment variables**: camera, pinch ratios, keys, warning levels, fist and palm thresholds and holds, hands to track and detection confidence.
@@ -294,8 +310,16 @@ No secrets are used. Never commit a real `.env` file; only `.env.example` is tra
 
 ## Deployment
 
-Not deployed yet, by design: it controls the speakers and camera of the machine it runs on, so there
-is nothing to host. The realistic "release" is this repository run locally.
+The web page is `web/`, published to GitHub Pages by `.github/workflows/pages.yml` on every change to `main`.
+The workflow first runs `tools/fetch_web_tracker.py`, which downloads MediaPipe's browser files (27 MB, not in
+git) and checks them against pinned checksums. To run it locally:
+
+```bash
+python tools/fetch_web_tracker.py
+python -m http.server 8000 -d web   # then open http://localhost:8000
+```
+
+The Windows program controls the speakers of the machine it runs on, so it is not hosted.
 
 ## Status and roadmap
 
@@ -304,7 +328,9 @@ is nothing to host. The realistic "release" is this repository run locally.
 
 **Known limitations**
 
-- Windows only.
+- The program is for Windows only.
+- The web page was tested in Chrome with hand photos as the camera picture. A live webcam, Safari, Firefox and a
+  real phone are not tested yet. The first start downloads about 17 MB.
 - The packaged program is built and smoke tested in GitHub Actions (it loads the MediaPipe models and exits, run 47827310859 on 2026-12-07); it has not been run with a webcam, and it is not signed, so Windows SmartScreen may warn on first start. No release is published until a `v*` tag is pushed.
 - Background mode started from the Startup folder has no console, so a start-up error (no camera) shows nothing; run `python handdetect.py --background` once in a terminal to see it. Its CPU use was not measured.
 - Tested by hand with one hand and one camera; the pinch is relative to hand size, but a hand turned edge-on to the camera reads as a wider pinch, and the 0.15 and 1.0 defaults have not been tuned on a live webcam.
@@ -323,8 +349,12 @@ is nothing to host. The realistic "release" is this repository run locally.
 - [x] A gesture map file that chooses the action of each gesture (2026-11-23).
 - [x] System tray app and a packaged Windows program built in CI (2026-12-07; the build and its smoke test passed on the pull request, the live run is not checked).
 - [x] Camera choice, and messages for a dark room, a covered lens or the wrong camera (2026-12-25; not checked with two real cameras).
+- [x] The gestures as a web page (2026-12-25).
 
 ## Credits
+
+The web page uses [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0) and the
+[Anybody](https://github.com/Etcetera-Type-Co/Anybody) typeface (SIL Open Font License, `web/OFL.txt`).
 
 Built by [Aryan Deshmukh](https://github.com/A-RYAN-1) as a university project (2024); the baseline
 (settings, tests, current pycaw API, this README) was done in October 2026.
