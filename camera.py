@@ -23,9 +23,14 @@ def by_index(index):
 
 
 def available():
-    """The connected cameras in Windows' order, found without switching any of them on."""
+    """The connected cameras in Windows' order, found without switching any of them on; empty when Windows cannot list them."""
     import cv2
-    from cv2_enumerate_cameras import enumerate_cameras
+    try:
+        from cv2_enumerate_cameras import enumerate_cameras
+    except ModuleNotFoundError:
+        raise  # not installed or not packaged: a fault of ours, not of this Windows
+    except ImportError:  # Windows N and Server lack Media Foundation (MF.dll); camera 0 is tried instead
+        return []
 
     return [Camera(c.index, c.name, c.path or "", c.backend) for c in enumerate_cameras(cv2.CAP_MSMF)]
 

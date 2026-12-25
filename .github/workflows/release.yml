@@ -15,6 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,12 +23,16 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: pip install -r requirements.txt pyinstaller
+      - name: Smoke test from source  # shows the traceback the packaged program can only put in a dialog
+        run: python handdetect.py --check
+        timeout-minutes: 3
       - name: Build
         run: >
           pyinstaller handdetect.py --name hand-gesture-volume-control --noconsole --noconfirm
           --collect-all mediapipe --collect-submodules pycaw --hidden-import comtypes.stream
       - name: Smoke test the packaged program
         shell: pwsh
+        timeout-minutes: 3  # a start-up error opens a dialog and would wait for a click
         run: |
           $p = Start-Process -FilePath dist/hand-gesture-volume-control/hand-gesture-volume-control.exe `
             -ArgumentList "--check" -Wait -PassThru

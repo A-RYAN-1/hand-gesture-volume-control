@@ -1,4 +1,8 @@
 import json
+import sys
+import types
+
+import pytest
 
 import calibration
 import camera
@@ -32,6 +36,29 @@ def test_order_starts_at_the_chosen_camera_and_wraps_round():
     assert camera.in_order(ALL, DESK) == [DESK, PHONE, BUILT_IN]
     assert camera.in_order(ALL, None) == ALL
     assert camera.in_order([], None) == []
+
+
+def importing(monkeypatch, error):
+    """Make the camera-listing package fail to import with `error`."""
+    class Finder:
+        def find_spec(self, name, path=None, target=None):
+            if name == "cv2_enumerate_cameras":
+                raise error
+
+    monkeypatch.setitem(sys.modules, "cv2", types.ModuleType("cv2"))
+    monkeypatch.delitem(sys.modules, "cv2_enumerate_cameras", raising=False)
+    monkeypatch.setattr(sys, "meta_path", [Finder(), *sys.meta_path])
+
+
+def test_no_cameras_are_listed_when_windows_lacks_media_foundation(monkeypatch):
+    importing(monkeypatch, ImportError("DLL load failed while importing _windows_backend"))
+    assert camera.available() == []
+
+
+def test_a_missing_package_is_not_hidden(monkeypatch):
+    importing(monkeypatch, ModuleNotFoundError("No module named 'cv2_enumerate_cameras'"))
+    with pytest.raises(ModuleNotFoundError):
+        camera.available()
 
 
 def test_label_counts_only_when_there_is_a_choice():
