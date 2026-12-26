@@ -105,6 +105,8 @@
     ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 24);
     ctx.strokeStyle = s.muted ? s.stage : s.ink; ctx.lineWidth = 6 + s.beat * 10; ctx.stroke();
 
+    ctx.save(); // nothing drawn on the hand leaves the picture
+    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 24); ctx.clip();
     const at = points && points.map(([x, y]) => [box.x + x * box.k, box.y + y * box.k]);
     if (at) {
       const u = G.handSize(at) || 1;
@@ -121,8 +123,6 @@
       if (rings.some((ring) => !ring.at)) rings.forEach((ring) => { ring.at = ring.at || at[9]; });
     } else { trails = TIPS.map(() => []); last = null; }
 
-    ctx.save();
-    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 24); ctx.clip();
     for (const p of sparks) {
       p.x += p.vx; p.y += p.vy; p.vy += p.size * 0.06; p.life -= 0.03;
       if (p.life <= 0) continue;

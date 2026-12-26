@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/web-camera.png" width="80%" alt="The web page with the camera on: the whole picture with the hand traced joint by joint, a string between thumb and index finger, a volume ring and 100 percent">
+  <img src="docs/images/web-camera.png" width="80%" alt="The web page with the camera on: the whole picture with the hand traced joint by joint, a string between thumb and index finger, a volume ring and 99 percent">
 </p>
 
 <p align="center"><sub>Last updated: 2026-12-26 &middot; The Windows program runs locally; the gestures also run as a <a href="https://a-ryan-1.github.io/hand-gesture-volume-control/">web page</a></sub></p>
