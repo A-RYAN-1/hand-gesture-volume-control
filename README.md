@@ -71,7 +71,7 @@ A web page can change only its own sound, so for the whole computer use the Wind
 With the camera on you see your whole picture, mirrored, with the 21 tracked points and every finger drawn
 on it, a string between thumb and finger that swings with the music, trails and sparks from the fingertips,
 and a ring that fills while you hold a fist or an open palm. *Save a picture* downloads what you see.
-The camera pictures here use one of MediaPipe's sample photos as the camera.
+The camera pictures here use MediaPipe's sample photos in place of a webcam.
 
 **The Windows program:** follow [Run it locally](#run-it-locally) (about five minutes), then:
 
