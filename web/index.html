@@ -38,7 +38,17 @@ button, .get { font: inherit; color: inherit; min-height: 48px; border: 0; backg
 .playing .intro, body:not(.playing) .live { display: none; }
 input[type=range] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 input[type=range]:focus-visible ~ .level { outline: 3px solid currentColor; outline-offset: 14px; }
+body:not(.camera) #save { display: none; }
+.camera canvas { cursor: default; }
+.camera .level { font-size: clamp(90px, 11vw, 170px); font-stretch: 75%; }
+@media (min-width: 721px) {
+  .camera main { padding-inline: 28px; }
+  .camera .foot > div, .camera .level { max-width: calc(var(--column) - 48px); }
+  .camera .foot button.plain, .camera .get { display: inline-flex; align-items: center; margin-right: 22px; }
+}
 @media (max-width: 720px) {
+  .camera .level { font-size: 76px; }
+  .camera .foot button.plain { margin-right: 22px; }
   main { padding: 22px 20px 26px; }
   .playing main { justify-content: flex-end; gap: 22px; }
   body:not(.playing) main { justify-content: flex-end; }
@@ -71,10 +81,12 @@ input[type=range]:focus-visible ~ .level { outline: 3px solid currentColor; outl
       </div>
       <a class="get" href="https://github.com/A-RYAN-1/hand-gesture-volume-control">Get it for all of Windows</a>
       <button class="plain" id="stop" hidden>Turn off the camera</button>
+      <button class="plain" id="save">Save a picture</button>
     </div>
   </div>
 </main>
 <script src="gestures.js"></script>
+<script src="feed.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

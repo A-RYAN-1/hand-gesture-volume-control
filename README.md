@@ -26,10 +26,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.jpg" width="60%" alt="The preview window: tracked hand landmarks, a magenta line between thumb and index finger, and a green volume bar at 75 percent">
+  <img src="docs/images/web-camera.png" width="80%" alt="The web page with the camera on: the whole picture with the hand traced joint by joint, a string between thumb and index finger, a volume ring and 100 percent">
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-25 &middot; The Windows program runs locally; the gestures also run as a <a href="https://a-ryan-1.github.io/hand-gesture-volume-control/">web page</a></sub></p>
+<p align="center"><sub>Last updated: 2026-12-26 &middot; The Windows program runs locally; the gestures also run as a <a href="https://a-ryan-1.github.io/hand-gesture-volume-control/">web page</a></sub></p>
 
 ---
 
@@ -63,10 +63,15 @@ A web page can change only its own sound, so for the whole computer use the Wind
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/web-page.png" alt="The web page: a large drawn hand holding a record between thumb and finger, the title Hold the volume between your fingers, and a Turn on the camera button"><p align="center"><sub>The web page before the camera is on</sub></p></td>
-    <td width="50%"><img src="docs/images/web-page-fist.png" alt="The web page turned dark with a drawn fist and a volume of 0"><p align="center"><sub>A fist mutes: the hand is drawn from the camera picture (here a photo)</sub></p></td>
+    <td width="50%"><img src="docs/images/web-page.png" alt="The web page before the camera is on: the title Hold the volume between your fingers and a Turn on the camera button"><p align="center"><sub>Before the camera is on</sub></p></td>
+    <td width="50%"><img src="docs/images/web-camera-muted.png" alt="Muted: the camera picture turns grey, rings spread from the hand and the volume reads 0"><p align="center"><sub>Muted: the picture turns grey and a shock wave leaves the hand</sub></p></td>
   </tr>
 </table>
+
+With the camera on you see your whole picture, mirrored, with the 21 tracked points and every finger drawn
+on it, a string between thumb and finger that swings with the music, trails and sparks from the fingertips,
+and a ring that fills while you hold a fist or an open palm. *Save a picture* downloads what you see.
+The camera pictures here use one of MediaPipe's sample photos as the camera.
 
 **The Windows program:** follow [Run it locally](#run-it-locally) (about five minutes), then:
 
@@ -79,15 +84,10 @@ A web page can change only its own sound, so for the whole computer use the Wind
 6. Press Esc to quit.
 7. For daily use, run `python handdetect.py --background`: no window opens, a small indicator in the bottom-right corner shows the volume for two seconds after it changes, and `Ctrl+Alt+L`, `Ctrl+Alt+C` and `Ctrl+Alt+Q` lock, calibrate and quit from any window. `python tools/startup.py install` starts it hidden at every Windows sign-in (`remove` undoes it).
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/demo.jpg" alt="Hand tracked with the volume bar at 75 percent"><p align="center"><sub>The preview window while running (<a href="#how-it-works">how it works</a>)</sub></p></td>
-    <td width="50%"><img src="docs/images/hand-landmarks.jpg" alt="MediaPipe's 21 hand landmarks, numbered"><p align="center"><sub>The 21 landmarks MediaPipe returns; the code uses 0, 4, 8 and 9 (<a href="#how-it-works">how it works</a>)</sub></p></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/indicator.png" alt="The background-mode indicator in three states: Volume 75 percent, Volume 30 percent LOCKED, and Volume 0 percent LOCKED MUTED, white text on a dark box"><p align="center"><sub>Background mode: the indicator that replaces the preview window, captured 2026-11-14 (<a href="#features">features</a>)</sub></p></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/indicator.png" width="50%" alt="The background-mode indicator in three states: Volume 75 percent, Volume 30 percent LOCKED, and Volume 0 percent LOCKED MUTED, white text on a dark box">
+</p>
+<p align="center"><sub>Background mode: the indicator that replaces the preview window, captured 2026-11-14 (<a href="#features">features</a>)</sub></p>
 
 ## Features
 
@@ -105,7 +105,7 @@ A web page can change only its own sound, so for the whole computer use the Wind
 - **Choose your camera**: press `V` (change with `CAMERA_KEY`; `Ctrl+Alt+V` in background mode, *Next camera* in the tray menu) to switch to the next camera that gives a picture. The choice is saved in the same file as your calibration and found again by device, so it survives a changed camera number. `python handdetect.py --list-cameras` prints the cameras without switching any on. When the saved camera is unplugged or gives no picture, the others are tried in turn.
 - **Says why nothing happens**: after 2 seconds of a dark picture without a hand it says the room is too dark, or that the lens is covered when the picture is black; after 10 seconds without a hand it asks whether this is the right camera. A hand in view clears the message, however dark it is. In background and tray mode it appears once in the corner box, and a hand that was seen and then went away is not reported.
 - **Web page**: the same pinch, fist and palm rules in JavaScript, held to the Python ones by a test on all 3,223
-  held-out hands. The hand tracker is served by the page and its policy allows no other host, so the video cannot
+  held-out hands, over your whole camera picture with the tracking and effects drawn on it. The hand tracker is served by the page and its policy allows no other host, so the video cannot
   leave the browser. The music is made in the page. In Chrome on one laptop it handled every frame of a
   30 frames a second camera (2026-12-25).
 - **Live feedback**: the window shows the tracked hand, the pinch line and a volume bar with a percentage.
