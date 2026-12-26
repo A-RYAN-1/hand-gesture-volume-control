@@ -33,13 +33,7 @@ const drawnHand = (ratio, curl) => {
   finger(17, [0.88, -0.4], [0.92, -0.82], [0.92, -1.14], [[0.62, -0.62], [0.95, -0.22]]);
   return p;
 };
-// A camera hand in the same units, so the disc always sits in the middle of the stage.
-const cameraHand = (points) => {
-  const size = G.handSize(points), cx = (points[4][0] + points[8][0]) / 2, cy = (points[4][1] + points[8][1]) / 2;
-  return points.map(([x, y]) => [(x - cx) / size, (y - cy) / size]);
-};
-
-let W, H, S, CX, CY;
+let W, H, S, CX, CY, feedArea;
 const layout = () => {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
@@ -49,6 +43,10 @@ const layout = () => {
   const room = phone && (document.body.classList.contains("playing") ? $("level") : document.querySelector(".intro")).getBoundingClientRect().top;
   S = phone ? Math.min(room * 0.64, W * 0.8) : Math.min(H * 0.66, W * 0.42);
   CX = W * (phone ? 0.42 : H < 480 ? 0.74 : 0.6); CY = phone ? room / 2 : H * 0.55;
+  // The camera picture takes everything beside the text (above it on a phone), so nothing covers it.
+  const column = Math.min(420, Math.max(250, W * 0.26));
+  document.documentElement.style.setProperty("--column", `${column}px`);
+  feedArea = phone ? { x: 12, y: 12, w: W - 24, h: Math.max(120, room - 24) } : { x: column, y: 20, w: W - column - 20, h: H - 40 };
 };
 
 const limb = (points, ids, width, colour, edge) => {
@@ -76,19 +74,23 @@ const draw = () => {
   const back = state.muted ? INK : STAGE, fore = state.muted ? STAGE : INK;
   ctx.clearRect(0, 0, W, H);
   ctx.save(); ctx.translate(CX, CY); ctx.scale(S, S);
-  const camera = state.mode === "camera";
-  const p = camera ? (state.points && cameraHand(state.points)) : drawnHand(state.ratio, state.curl);
-  const gap = camera && p ? Math.hypot(p[4][0] - p[8][0], p[4][1] - p[8][1]) : state.ratio;
-  if (p) {
+  const p = drawnHand(state.ratio, state.curl);
     limb(p, [17, 18, 19, 20], THICK * 0.88, HAND, back); limb(p, [13, 14, 15, 16], THICK, HAND, back); limb(p, [9, 10, 11, 12], THICK, HAND, back);
     ctx.beginPath(); [0, 1, 2, 5, 9, 13, 17].forEach((i, n) => ctx[n ? "lineTo" : "moveTo"](p[i][0], p[i][1])); ctx.closePath();
     ctx.fillStyle = ctx.strokeStyle = HAND; ctx.lineWidth = THICK; ctx.stroke(); ctx.fill();
-    if (!camera) { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); ctx.lineTo(4, 1.5); ctx.lineWidth = 0.5; ctx.stroke(); } // the arm leaves the stage
-  }
+    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); ctx.lineTo(4, 1.5); ctx.lineWidth = 0.5; ctx.stroke(); // the arm leaves the stage
   const closed = state.muted || state.curl > 0.5;
-  if (!closed) disc(gap, fore, back);
-  if (p) { limb(p, [5, 6, 7, 8], THICK, HAND, back); limb(p, [1, 2, 3, 4], THICK * 1.08, HAND, back); }
+  if (!closed) disc(state.ratio, fore, back);
+  limb(p, [5, 6, 7, 8], THICK, HAND, back); limb(p, [1, 2, 3, 4], THICK * 1.08, HAND, back);
   ctx.restore();
+};
+const render = () => {
+  if (state.mode !== "camera") { draw(); return; }
+  ctx.clearRect(0, 0, W, H);
+  Feed.draw(ctx, video, feedArea, state.points, {
+    percent: state.muted ? 0 : state.percent, muted: state.muted, paused: state.paused, beat: state.beat, turn: state.turn,
+    still: still.matches, fist: fist.count / fist.frames, palm: palm.count / palm.frames, ink: INK, stage: STAGE,
+  });
 };
 
 /* The music: a small loop made here, so there is no file to load or license. */
@@ -138,8 +140,8 @@ const apply = () => {
   wake();
 };
 const setPercent = (percent) => { state.percent = percent; state.ratio = G.LIMITS.pinchMin + (percent / 100) * (G.LIMITS.pinchMax - G.LIMITS.pinchMin); apply(); };
-const toggleMute = () => { state.muted = !state.muted; apply(); };
-const togglePause = () => { state.paused = !state.paused; apply(); };
+const toggleMute = () => { state.muted = !state.muted; if (state.mode === "camera" && !still.matches) Feed.burst(); apply(); };
+const togglePause = () => { state.paused = !state.paused; if (state.mode === "camera" && !still.matches) Feed.burst(); apply(); };
 
 /* Frames run only while something moves: music, the camera, or the drawn hand closing. */
 let frame = 0;
@@ -155,14 +157,15 @@ const tick = () => {
     analyser.getByteFrequencyData(wave);
     state.beat = Math.max(state.beat * 0.86, Math.max(0, (wave[1] - 150) / 105)); state.turn += 0.02;
   } else state.beat = 0;
-  draw();
+  if (state.mode === "camera" && !still.matches) state.turn += 0.01;
+  render();
   if (!document.hidden && (state.mode === "camera" || state.curl !== goal || (sounding && !still.matches))) wake();
 };
 document.addEventListener("visibilitychange", wake);
 addEventListener("resize", () => { layout(); wake(); });
 
 /* Mouse, touch and keyboard: the distance from the middle of the disc is the pinch. */
-const begin = (mode) => { state.mode = mode; document.body.classList.add("playing"); startMusic(); layout(); apply(); range.focus({ preventScroll: true }); };
+const begin = (mode) => { state.mode = mode; document.body.classList.add("playing"); document.body.classList.toggle("camera", mode === "camera"); startMusic(); layout(); apply(); range.focus({ preventScroll: true }); };
 let dragging = false;
 const drag = (e) => setPercent(G.pinchToPercent((2 * Math.hypot(e.clientX - CX, e.clientY - CY)) / S));
 canvas.addEventListener("pointerdown", (e) => { if (state.mode !== "touch") return; dragging = true; canvas.setPointerCapture(e.pointerId); drag(e); });
@@ -204,7 +207,7 @@ $("camera").onclick = async () => {
   startMusic(); // inside the click, or the browser keeps it silent
   button.disabled = true; button.textContent = "Starting...";
   try {
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
     await video.play();
     const { FilesetResolver, HandLandmarker } = await import(`${TRACKER}vision_bundle.mjs`);
     const files = await FilesetResolver.forVisionTasks(`${TRACKER}wasm`);
@@ -218,6 +221,12 @@ $("camera").onclick = async () => {
       : error.name === "NotFoundError" ? "No camera found. Use the mouse or touch." : "The hand tracking could not start. Use the mouse or touch.";
   } finally { button.disabled = false; button.textContent = label; }
 };
+
+$("save").onclick = () => canvas.toBlob((blob) => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob); link.download = "hand-volume.png"; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
 
 layout(); draw();
 document.fonts.ready.then(() => { layout(); wake(); });
