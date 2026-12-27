@@ -5,7 +5,7 @@ from tray import MENU, ActionQueue, enabled
 
 
 def test_menu_offers_every_action():
-    assert [action for _, action in MENU] == ["start", "stop", "calibrate", "lock", "camera", "quit"]
+    assert [action for _, action in MENU] == ["start", "stop", "calibrate", "lock", "app_volume", "camera", "quit"]
 
 
 def test_start_is_only_usable_while_stopped():

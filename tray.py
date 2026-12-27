@@ -11,6 +11,7 @@ MENU = (
     ("Stop", "stop"),
     ("Calibrate", "calibrate"),
     ("Lock volume", "lock"),
+    ("Only the program in front", "app_volume"),
     ("Next camera", "camera"),
     ("Quit", "quit"),
 )
@@ -63,7 +64,9 @@ class TrayIcon:
         import pystray
 
         self.paused = False
-        entries = [pystray.MenuItem(label, self._sender(action), enabled=self._enabled(action))
+        self.per_app = False
+        entries = [pystray.MenuItem(label, self._sender(action), enabled=self._enabled(action),
+                                    checked=self._checked if action == "app_volume" else None)
                    for label, action in MENU]
         self.icon = pystray.Icon("hand-gesture-volume-control", icon_image(), TITLE, pystray.Menu(*entries))
         self.actions = actions
@@ -73,6 +76,13 @@ class TrayIcon:
 
     def _enabled(self, action):
         return lambda item: enabled(action, self.paused)
+
+    def _checked(self, item):
+        return self.per_app
+
+    def set_per_app(self, per_app):
+        self.per_app = per_app
+        self.icon.update_menu()
 
     def set_paused(self, paused):
         """The menu is built when it is updated, not when it opens, so it must be told."""
