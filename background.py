@@ -45,9 +45,9 @@ class HotkeyPoller:
         return fired
 
 
-def indicator_text(percent, locked, muted):
+def indicator_text(percent, locked, muted, label="Volume"):
     """The one line the indicator shows."""
-    text = f"Volume {int(percent)}%"
+    text = f"{label} {int(percent)}%"
     if locked:
         text += "  LOCKED"
     if muted:

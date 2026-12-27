@@ -6,6 +6,7 @@ import cv2
 import mediapipe as mp
 from pycaw.pycaw import AudioUtilities
 
+import app_volume
 import calibration
 import camera
 import config
@@ -171,6 +172,7 @@ def main():
         tray = TrayIcon(menu_actions)
         tray.start()
     paused = False
+    per_app, volume_label, applied = False, "Volume", None
     try:
         while True:
             if paused:  # camera released: wait for Start or Quit from the tray or the hotkeys
@@ -220,7 +222,16 @@ def main():
                     smoothed = smooth(smoothed, ratio, config.SMOOTHING_ALPHA)
                     live_percent = pinch_to_percent(smoothed, *pinch_range)
                     percent = lock.resolve(live_percent)
-                    volume.SetMasterVolumeLevel(percent_to_decibel(percent, min_db, max_db), None)
+                    if not per_app:
+                        volume.SetMasterVolumeLevel(percent_to_decibel(percent, min_db, max_db), None)
+                    elif not lock.locked:  # a locked volume touches no program: the one in front changes
+                        program = app_volume.front_program()
+                        if (program, int(percent)) != applied:  # listing the sessions takes about 15 ms
+                            applied = program, int(percent)
+                            found = app_volume.set_program_volume(percent, program, AudioUtilities.GetAllSessions())
+                            volume_label = app_volume.label(program, found)
+                            if not found:
+                                volume.SetMasterVolumeLevel(percent_to_decibel(percent, min_db, max_db), None)
                 for point in ((x1, y1), (x2, y2), (cx, cy)):
                     cv2.circle(frame, point, 15, (255, 0, 255), cv2.FILLED)
                 cv2.line(frame, (x1, y1), (x2, y2), (255, 0, 255), 3)
@@ -265,7 +276,7 @@ def main():
                 elif now < notice_until:
                     text = notice
                 else:
-                    text = indicator_text(percent, lock.locked, volume.GetMute())
+                    text = indicator_text(percent, lock.locked, volume.GetMute(), volume_label)
                 if show_for.visible(text, now):
                     indicator.show(text)
                 else:
@@ -285,6 +296,11 @@ def main():
                 tray.set_paused(True)
                 indicator.hide()
                 continue
+            if "app_volume" in actions:
+                per_app, volume_label, applied = not per_app, "Volume", None
+                tray.set_per_app(per_app)
+                notice = "Pinch: the program in front" if per_app else "Pinch: master volume"
+                notice_until = time.monotonic() + NOTICE_SECONDS
             if "lock" in actions:
                 lock.toggle(percent)
                 smoothed = None
