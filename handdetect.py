@@ -10,6 +10,7 @@ import app_volume
 import calibration
 import camera
 import config
+import guide
 import media
 from background import HotkeyPoller, Indicator, ShowFor, indicator_text, virtual_key
 from diagnostics import MESSAGES, CameraCheck, brightness
@@ -19,6 +20,7 @@ from lock import VolumeLock
 from mapping import THUMB_TIP, INDEX_TIP, pinch_ratio, pinch_to_percent, percent_to_decibel, smooth
 
 ESC = 27
+ENTER = 13  # skips the first-run guide
 NOTICE_SECONDS = 4  # how long the calibration result stays on screen
 PLAY_PAUSE_NOTICE_SECONDS = 1.5
 
@@ -111,6 +113,16 @@ def new_camera_check():
     return CameraCheck(time.monotonic(), config.DARK_LEVEL, config.DARK_SECONDS, config.NO_HAND_SECONDS)
 
 
+def draw_guide(frame, lines):
+    """The steps in a dark panel along the bottom, right of the volume bar."""
+    height, width = frame.shape[:2]
+    top = height - 36 - 30 * len(lines)
+    cv2.rectangle(frame, (130, top), (width - 10, height - 10), (30, 30, 30), cv2.FILLED)
+    for i, (text, ticked) in enumerate(lines + [("Enter: skip", False)]):
+        colour = (0, 220, 0) if ticked else (255, 255, 255)
+        cv2.putText(frame, text, (142, top + 24 + 30 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.55, colour, 1, cv2.LINE_AA)
+
+
 def list_cameras():
     cameras = camera.available()
     chosen = camera.find(cameras, camera.saved(config.CALIBRATION_FILE))
@@ -171,6 +183,9 @@ def main():
         menu_actions = ActionQueue()
         tray = TrayIcon(menu_actions)
         tray.start()
+    first_run = None
+    if not background and guide.needed(config.CALIBRATION_FILE):
+        first_run = guide.Guide(config.CALIBRATE_KEY, drives_volume)
     paused = False
     per_app, volume_label, applied = False, "Volume", None
     try:
@@ -251,6 +266,8 @@ def main():
                     pinch_range = calibration.calibrate(session.ratios)
                     calibration.save(config.CALIBRATION_FILE, *pinch_range)
                     notice = f"Calibrated: {pinch_range[0]} to {pinch_range[1]}"
+                    if first_run:
+                        first_run.observe(calibrated=True)
                 except calibration.CalibrationError as e:
                     notice = f"Calibration failed: {e}"
                 session, smoothed, notice_until = None, None, now + NOTICE_SECONDS
@@ -283,8 +300,17 @@ def main():
                     indicator.hide()
                 indicator.pump()
             else:
+                if first_run:
+                    draw_guide(frame, first_run.lines())
                 cv2.imshow("Hand", frame)
                 key = cv2.waitKey(1)
+                # shortcut: a failed save only brings the guide back next time
+                if first_run and (first_run.observe(hand=bool(points), percent=percent if smoothed is not None else None)
+                                  or key == ENTER):
+                    guide.mark_done(config.CALIBRATION_FILE)
+                    if first_run.finished:
+                        notice, notice_until = "Guide done: you are set", time.monotonic() + NOTICE_SECONDS
+                    first_run = None
                 actions = [name for name, wanted in (("quit", ESC), ("lock", ord(config.LOCK_KEY)),
                                                      ("calibrate", ord(config.CALIBRATE_KEY)),
                                                      ("camera", ord(config.CAMERA_KEY))) if key == wanted]
