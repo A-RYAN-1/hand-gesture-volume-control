@@ -29,7 +29,7 @@
   <img src="docs/images/web-camera.png" width="80%" alt="The web page with the camera on: the whole picture with the hand traced joint by joint, a string between thumb and index finger, a volume ring and 99 percent">
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-28 &middot; The Windows program runs locally; the gestures also run as a <a href="https://a-ryan-1.github.io/hand-gesture-volume-control/">web page</a></sub></p>
+<p align="center"><sub>Last updated: 2026-12-30 &middot; The Windows program runs locally; the gestures also run as a <a href="https://a-ryan-1.github.io/hand-gesture-volume-control/">web page</a></sub></p>
 
 ---
 
@@ -73,7 +73,13 @@ on it, a string between thumb and finger that swings with the music, trails and 
 and a ring that fills while you hold a fist or an open palm. *Save a picture* downloads what you see.
 The camera pictures here use MediaPipe's sample photos in place of a webcam.
 
-**The Windows program:** follow [Run it locally](#run-it-locally) (about five minutes), then:
+**The Windows program, no Python needed:**
+
+1. Download `hand-gesture-volume-control-windows.zip` from the [latest release](https://github.com/A-RYAN-1/hand-gesture-volume-control/releases/latest) and unzip it.
+2. Run `hand-gesture-volume-control.exe` in the unzipped folder. It starts as an icon in the notification area with no window; its menu has Calibrate, Lock volume, Next camera and Quit.
+3. The program is not signed, so Windows SmartScreen may warn on the first start (*More info*, then *Run anyway*).
+
+**From source, with the preview window:** follow [Run it locally](#run-it-locally) (about five minutes), then:
 
 1. Run `python handdetect.py`; a window titled "Hand" opens with your camera feed.
 2. Hold one hand in view. Dots and lines appear on it, with a magenta line between thumb tip and index tip.
@@ -81,8 +87,8 @@ The camera pictures here use MediaPipe's sample photos in place of a webcam.
 4. Press `C` and open and close the pinch fully for five seconds: your own range is saved and used from now on.
 5. Close your hand into a fist and hold it for a moment: the volume mutes and the window shows MUTED. Hold a fist again to unmute.
 6. Open your hand flat, fingers and thumb out, and hold it still for about a second: a play/pause media key is sent (the window shows Play/pause). Release the hand before it can fire again.
-6. Press Esc to quit.
-7. For daily use, run `python handdetect.py --background`: no window opens, a small indicator in the bottom-right corner shows the volume for two seconds after it changes, and `Ctrl+Alt+L`, `Ctrl+Alt+C` and `Ctrl+Alt+Q` lock, calibrate and quit from any window. `python tools/startup.py install` starts it hidden at every Windows sign-in (`remove` undoes it).
+7. Press Esc to quit.
+8. For daily use, run `python handdetect.py --background`: no window opens, a small indicator in the bottom-right corner shows the volume for two seconds after it changes, and `Ctrl+Alt+L`, `Ctrl+Alt+C` and `Ctrl+Alt+Q` lock, calibrate and quit from any window. `python tools/startup.py install` starts it hidden at every Windows sign-in (`remove` undoes it).
 
 <p align="center">
   <img src="docs/images/indicator.png" width="50%" alt="The background-mode indicator in three states: Volume 75 percent, Volume 30 percent LOCKED, and Volume 0 percent LOCKED MUTED, white text on a dark box">
@@ -335,7 +341,7 @@ The Windows program controls the speakers of the machine it runs on, so it is no
 - The program is for Windows only.
 - The web page was tested in Chrome with hand photos as the camera picture. A live webcam, Safari, Firefox and a
   real phone are not tested yet. The first start downloads about 9 MB.
-- The packaged program is built and smoke tested in GitHub Actions (it loads the MediaPipe models and exits, run 47827310859 on 2026-12-07); it has not been run with a webcam, and it is not signed, so Windows SmartScreen may warn on first start. No release is published until a `v*` tag is pushed.
+- The packaged program is built and smoke tested in GitHub Actions (it loads the MediaPipe models and exits, run 47827310859 on 2026-12-07); it has not been run with a webcam, and it is not signed, so Windows SmartScreen may warn on first start. Releases are built from `v*` tags.
 - Background mode started from the Startup folder has no console, so a start-up error (no camera) shows nothing; run `python handdetect.py --background` once in a terminal to see it. Its CPU use was not measured.
 - *Only the program in front* finds the program by name, so every window of one browser shares one slider. It sees only sounds on the default speaker, and some Store apps do not match and fall back to the master volume.
 - Tested by hand with one hand and one camera; the pinch is relative to hand size, but a hand turned edge-on to the camera reads as a wider pinch, and the 0.15 and 1.0 defaults have not been tuned on a live webcam.
